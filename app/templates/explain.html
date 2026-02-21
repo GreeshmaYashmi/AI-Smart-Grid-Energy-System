@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Model Explainability</title>
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+</head>
+<body>
+
+<h2>🔍 SHAP Feature Contribution (%)</h2>
+<div id="shapBar"></div>
+
+<script>
+fetch("/shap_data")
+.then(res => res.json())
+.then(data => {
+
+    Plotly.newPlot("shapBar", [{
+        x: data.importance,
+        y: data.features,
+        type: 'bar',
+        orientation: 'h'
+    }], {
+        title:"Feature Impact on Energy Prediction (%)",
+        margin:{l:150}
+    });
+});
+</script>
+
+<br>
+<a href="/">⬅ Back to Dashboard</a>
+
+</body>
+</html>

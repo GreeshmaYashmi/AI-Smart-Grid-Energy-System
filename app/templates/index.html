@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>AI Smart Grid Control Panel</title>
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+
+    <style>
+        body {
+            background: linear-gradient(135deg,#0f172a,#1e293b);
+            color:white;
+            font-family:Arial;
+            padding:20px;
+            transition: box-shadow 0.3s ease;
+        }
+
+        .header {
+            font-size:28px;
+            color:#38bdf8;
+            margin-bottom:25px;
+        }
+
+        .grid {
+            display:grid;
+            grid-template-columns: 1fr 1fr;
+            gap:20px;
+        }
+
+        .card {
+            background:#1e293b;
+            padding:20px;
+            border-radius:18px;
+            box-shadow:0 6px 20px rgba(0,0,0,0.4);
+        }
+
+        .optimization-box {
+            display:flex;
+            justify-content:space-around;
+            margin-top:20px;
+        }
+
+        .metric {
+            text-align:center;
+        }
+
+        input[type=range] {
+            width:100%;
+        }
+
+        h3 {
+            margin-top:0;
+            color:#94a3b8;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="header">⚡ AI Smart Grid Control Center</div>
+
+<div class="grid">
+
+    <div class="card">
+        <h3>Live Energy Consumption</h3>
+        <div id="energyChart"></div>
+    </div>
+
+    <div class="card">
+        <h3>Anomaly Score Monitor</h3>
+        <label>Sensitivity (Threshold %)</label>
+        <input type="range" min="90" max="99" value="98" id="thresholdSlider">
+        <div id="scoreChart"></div>
+    </div>
+
+</div>
+
+<div class="card" style="margin-top:20px;">
+    <h3>⚙ Optimization Engine</h3>
+    <div class="optimization-box">
+        <div class="metric">
+            <h4>Current Load</h4>
+            <div id="currentLoad">--</div>
+        </div>
+        <div class="metric">
+            <h4>Peak Load</h4>
+            <div id="peakLoad">--</div>
+        </div>
+        <div class="metric">
+            <h4>Utilization %</h4>
+            <div id="utilization">--</div>
+        </div>
+        <div class="metric">
+            <h4>Suggested Reduction %</h4>
+            <div id="reduction">--</div>
+        </div>
+        <div class="metric">
+            <h4>Est. Cost Savings</h4>
+            <div id="savings">--</div>
+        </div>
+        <div class="metric">
+            <h4>System Status</h4>
+            <div id="status">--</div>
+        </div>
+    </div>
+</div>
+
+<script>
+
+let timeData = [];
+let energyData = [];
+let scoreData = [];
+let markerColors = [];
+
+const MAX_POINTS = 50;
+
+function updateDashboard() {
+
+    let threshold = document.getElementById("thresholdSlider").value / 100;
+
+    fetch("/stream?threshold=" + threshold)
+    .then(res => res.json())
+    .then(data => {
+
+        if(data.energy_kwh !== undefined){
+
+            timeData.push(data.datetime);
+            energyData.push(data.energy_kwh);
+            scoreData.push(data.anomaly_score);
+
+            // Marker color + glow
+            if(data.dynamic_anomaly_flag == 1){
+                markerColors.push("#ff4d4d");
+                document.body.style.boxShadow = "0 0 40px red";
+            } else {
+                markerColors.push("#22c55e");
+                document.body.style.boxShadow = "none";
+            }
+
+            // Rolling window
+            if(timeData.length > MAX_POINTS){
+                timeData.shift();
+                energyData.shift();
+                scoreData.shift();
+                markerColors.shift();
+            }
+
+            // Energy Chart
+            Plotly.react("energyChart", [{
+                x: timeData,
+                y: energyData,
+                mode:"lines+markers",
+                marker:{color:markerColors,size:9},
+                line:{shape:"spline",width:3,color:"#38bdf8"}
+            }], {
+                paper_bgcolor:"#1e293b",
+                plot_bgcolor:"#1e293b",
+                font:{color:"white"},
+                yaxis:{title:"Energy (kWh)"},
+                xaxis:{title:"Time"},
+                margin:{t:40}
+            });
+
+            // Score Chart with threshold line
+            Plotly.react("scoreChart", [{
+                x: timeData,
+                y: scoreData,
+                mode:"lines",
+                line:{color:"#facc15",width:3}
+            }], {
+                paper_bgcolor:"#1e293b",
+                plot_bgcolor:"#1e293b",
+                font:{color:"white"},
+                yaxis:{title:"Anomaly Score"},
+                shapes: [{
+                    type: "line",
+                    x0: timeData[0],
+                    x1: timeData[timeData.length-1],
+                    y0: data.threshold_value,
+                    y1: data.threshold_value,
+                    line: {
+                        color: "red",
+                        width: 2,
+                        dash: "dash"
+                    }
+                }],
+                margin:{t:40}
+            });
+
+        }
+
+    });
+}
+
+function updateOptimization(){
+
+    fetch("/optimization_data")
+    .then(res => res.json())
+    .then(data => {
+
+        document.getElementById("currentLoad").innerText = data.current_energy;
+        document.getElementById("peakLoad").innerText = data.peak_load;
+        document.getElementById("utilization").innerText = data.utilization + "%";
+        document.getElementById("reduction").innerText = data.suggested_reduction + "%";
+        document.getElementById("savings").innerText = "$" + data.estimated_savings;
+        document.getElementById("status").innerText = data.status;
+
+    });
+}
+
+// Start loops
+setInterval(updateDashboard,2000);
+setInterval(updateOptimization,5000);
+
+</script>
+
+</body>
+</html>
